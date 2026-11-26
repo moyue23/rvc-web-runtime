@@ -26,10 +26,15 @@ export async function runContentVecInference(
     if (inputNames.length === 1 && inputNames[0] === "source") {
       // MoeSS format: [batch, 1, samples]
       feeds.source = new ort.Tensor("float32", audio, [1, 1, audio.length]);
+    } else if (inputNames.length === 1 && inputNames[0] === "waveform") {
+      // ContentVec format with waveform input
+      feeds.waveform = new ort.Tensor("float32", audio, [1, audio.length]);
     } else {
       // Original ContentVec format with multiple inputs
       for (const name of inputNames) {
         if (name === "source") {
+          feeds[name] = new ort.Tensor("float32", audio, [1, audio.length]);
+        } else if (name === "waveform") {
           feeds[name] = new ort.Tensor("float32", audio, [1, audio.length]);
         } else if (name === "padding_mask") {
           feeds[name] = new ort.Tensor("bool", new Uint8Array(audio.length).fill(0), [

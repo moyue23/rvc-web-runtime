@@ -64,6 +64,35 @@
             </div>
           </div>
 
+          <div class="control-row">
+            <div class="control-group">
+              <label for="maxAudioDuration">Max Audio Duration (s)</label>
+              <input id="maxAudioDuration" type="number" value="600" min="0" step="60" />
+            </div>
+            <div class="control-group">
+              <label for="chunkDelayMs">Chunk Delay (ms)</label>
+              <input id="chunkDelayMs" type="number" value="50" min="0" step="10" />
+            </div>
+          </div>
+
+          <label for="index">Feature Index (.index — optional, for retrieval)</label>
+          <input id="index" type="file" accept=".index" />
+
+          <div class="control-row">
+            <div class="control-group">
+              <label for="enableRetrieval">
+                <input id="enableRetrieval" type="checkbox" />
+                Enable Retrieval (index-based feature replacement)
+              </label>
+            </div>
+            <div class="control-group">
+              <label for="indexRate"
+                >Index Rate <span id="indexRate-value">0.5</span></label
+              >
+              <input id="indexRate" type="range" min="0" max="1" value="0.5" step="0.1" />
+            </div>
+          </div>
+
           <button id="run" type="button">Run</button>
           <p id="status"></p>
           <a id="download"></a>

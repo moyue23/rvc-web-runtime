@@ -12,11 +12,15 @@ import type {
   AudioChunkProgressCallback,
   AudioChunkProcessor,
 } from "./types";
+import { RvcError } from "../errors/RvcError";
+import { ErrorCodes } from "../errors/errorCodes";
 
 const DEFAULT_CHUNK_DURATION = 20; // seconds
 const DEFAULT_PAD_DURATION = 0.5; // seconds (RVC default x_pad)
 const DEFAULT_INPUT_SAMPLE_RATE = 16000;
 const DEFAULT_OUTPUT_SAMPLE_RATE = 48000;
+const DEFAULT_CHUNK_DELAY_MS = 50; // milliseconds between chunks
+const DEFAULT_MAX_AUDIO_DURATION = 600; // 10 minutes
 
 /**
  * Split audio into chunks with mirror padding.
@@ -231,6 +235,20 @@ export async function processAudioInChunks(
   config: AudioChunkingConfig = {},
   onProgress?: AudioChunkProgressCallback,
 ): Promise<Float32Array> {
+  const sampleRate = config.inputSampleRate ?? DEFAULT_INPUT_SAMPLE_RATE;
+  const maxDuration = config.maxAudioDuration ?? DEFAULT_MAX_AUDIO_DURATION;
+  const chunkDelayMs = config.chunkDelayMs ?? DEFAULT_CHUNK_DELAY_MS;
+
+  // Guard: reject audio that exceeds the maximum allowed duration
+  const audioDuration = audio.length / sampleRate;
+  if (maxDuration > 0 && maxDuration < Infinity && audioDuration > maxDuration) {
+    throw new RvcError(
+      ErrorCodes.AUDIO_TOO_LONG,
+      `Audio duration (${audioDuration.toFixed(1)}s) exceeds maximum allowed (${maxDuration}s). ` +
+        `Use a shorter audio or increase the maxAudioDuration limit.`,
+    );
+  }
+
   const chunks = splitAudioIntoChunks(audio, config);
 
   const processedChunks: Float32Array[] = [];
@@ -242,9 +260,9 @@ export async function processAudioInChunks(
     const processed = await processor(chunks[i]);
     processedChunks.push(processed);
 
-    // Yield to main thread to prevent UI blocking
+    // Yield to main thread and give GPU/CPU time to recover
     if (i < chunks.length - 1) {
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await new Promise((resolve) => setTimeout(resolve, chunkDelayMs));
     }
   }
 

@@ -141,6 +141,7 @@ async function onRun(): Promise<void> {
   const audio = audioInput.files?.[0];
   const contentVec = getModelFile("contentVec");
   const rmvpe = getModelFile("rmvpe");
+  const indexFile = byId<HTMLInputElement>("index").files?.[0];
 
   const missing: string[] = [];
   if (!model) missing.push("RVC Model");
@@ -156,13 +157,22 @@ async function onRun(): Promise<void> {
   setText("status", "Decoding audio...");
   const { audio: audioData, sampleRate: audioSampleRate } = await prepareInputAudio(audio!);
 
-  const modelFiles = { model: model!, contentVec: contentVec!, rmvpe: rmvpe! };
+  const modelFiles = {
+    model: model!,
+    contentVec: contentVec!,
+    rmvpe: rmvpe!,
+    ...(indexFile ? { index: indexFile } : {}),
+  };
 
   const speakerId = parseInt(byId<HTMLInputElement>("speakerId").value, 10) || 0;
   const pitchShift = parseInt(byId<HTMLInputElement>("pitchShift").value, 10) || 0;
   const medianFilter = byId<HTMLInputElement>("medianFilter").checked;
+  const enableRetrieval = byId<HTMLInputElement>("enableRetrieval").checked;
+  const indexRate = parseFloat(byId<HTMLInputElement>("indexRate").value) || 0;
   const medianFilterWindow = parseInt(byId<HTMLInputElement>("medianFilterWindow").value, 10) || 3;
   const aggressiveMedianFilter = byId<HTMLInputElement>("aggressiveMedianFilter").checked;
+  const maxAudioDuration = parseFloat(byId<HTMLInputElement>("maxAudioDuration").value) || 600;
+  const chunkDelayMs = parseInt(byId<HTMLInputElement>("chunkDelayMs").value, 10) || 50;
 
   setText("status", "Running...");
 
@@ -199,8 +209,12 @@ async function onRun(): Promise<void> {
         medianFilter,
         medianFilterWindow,
         aggressiveMedianFilter,
+        rvcBackend: "webgpu",
         contentVecBackend: "webgpu",
         rmvpeBackend: "webgpu",
+        indexRate: enableRetrieval ? indexRate : 0,
+        maxAudioDuration,
+        chunkDelayMs,
       },
     );
 
@@ -214,9 +228,11 @@ async function onRun(): Promise<void> {
     }
 
     setText("status", `Failed: ${ctx.errorMessage ?? "Unknown error"}`);
+    console.error(ctx.errorMessage);
   } catch (error) {
     const message = error instanceof Error ? error.message : "Unknown error";
     setText("status", `Error: ${message}`);
+    console.error(error);
   }
 }
 
@@ -270,6 +286,14 @@ function setupPitchShiftSlider(): void {
   });
 }
 
+function setupIndexRateSlider(): void {
+  const slider = byId<HTMLInputElement>("indexRate");
+  const display = byId<HTMLSpanElement>("indexRate-value");
+  slider.addEventListener("input", () => {
+    display.textContent = slider.value;
+  });
+}
+
 function setupFileInputs(): void {
   const fileInputs = document.querySelectorAll('input[type="file"]');
   fileInputs.forEach((input) => {
@@ -297,6 +321,7 @@ function setupFileInputs(): void {
 initNavigation();
 setupFileInputs();
 setupPitchShiftSlider();
+setupIndexRateSlider();
 void loadDocs();
 void autoDownloadModels();
 

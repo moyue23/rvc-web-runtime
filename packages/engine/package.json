@@ -46,7 +46,7 @@
     "format:check": "prettier src --check"
   },
   "dependencies": {
-    "onnxruntime-web": "^1.24.2",
+    "onnxruntime-web": "1.29.0-dev.20260724-ed98916356",
     "rvc-onnx-web": "^1.0.0"
   },
   "devDependencies": {

@@ -48,4 +48,25 @@ export interface PipelineOptions {
   contentVecBackend?: SessionBackend;
   /** Backend for RMVPE pitch estimation (default: "wasm") */
   rmvpeBackend?: SessionBackend;
+  /**
+   * Index retrieval blend ratio (0-1).
+   * 0 = no retrieval, 1 = full replacement with index features.
+   * Requires `PipelineFiles.index` to be provided.
+   * @defaultValue 0
+   */
+  indexRate?: number;
+  /**
+   * Maximum allowed input audio duration in seconds.
+   * Audio exceeding this limit will be rejected before processing.
+   * Set to 0 or Infinity to disable (not recommended).
+   * @defaultValue 600 (10 minutes)
+   */
+  maxAudioDuration?: number;
+  /**
+   * Delay in milliseconds between processing each chunk.
+   * Gives the GPU/CPU time to recover and prevents system freeze
+   * when processing long audio.
+   * @defaultValue 50
+   */
+  chunkDelayMs?: number;
 }

@@ -12,6 +12,7 @@ import { createSessionFromOnnxBuffer, prepareModel } from "../model";
 import { estimatePitch } from "../pitch";
 import { synthesizeVoice } from "../synth";
 import { encodeMonoPcmToWav } from "../post";
+import { loadIndex, retrieveFeatures } from "../retrieval";
 
 const PIPELINE_STAGES: ReadonlyArray<EngineState> = [
   "input_preparation",
@@ -90,6 +91,9 @@ export async function runPipeline(
     ctx.modelSession = rvcSession;
     ctx.backend = rvcBackend;
 
+    // Load retrieval index (if provided)
+    const indexData = files.index ? await loadIndex(files.index) : undefined;
+
     emitStage(PIPELINE_STAGES[2]);
 
     const chunkingConfig: AudioChunkingConfig = {
@@ -97,6 +101,8 @@ export async function runPipeline(
       padDuration: options.padDuration ?? 0.5,
       inputSampleRate: options.inputSampleRate ?? 16000,
       outputSampleRate: options.outputSampleRate ?? 48000,
+      chunkDelayMs: options.chunkDelayMs,
+      maxAudioDuration: options.maxAudioDuration,
     };
 
     const outputAudio = await processAudioInChunks(
@@ -106,6 +112,10 @@ export async function runPipeline(
           contentVec: contentVecSession,
         });
 
+        const retrievedFeatures = retrieveFeatures(features, indexData, {
+          indexRate: options.indexRate,
+        });
+
         const pitch = await estimatePitch(chunk.data, {
           rmvpe: rmvpeSession,
           medianFilter: options.medianFilter,
@@ -113,7 +123,7 @@ export async function runPipeline(
           aggressiveMedianFilter: options.aggressiveMedianFilter,
         });
 
-        const synthesized = await synthesizeVoice(rvcSession, features, pitch, {
+        const synthesized = await synthesizeVoice(rvcSession, retrievedFeatures, pitch, {
           speakerId: options.speakerId,
           pitchShift: options.pitchShift,
         });
@@ -138,11 +148,27 @@ export async function runPipeline(
     return ctx;
   } catch (error) {
     ctx.state = "failed";
-    ctx.errorMessage = error instanceof Error ? error.message : "Unknown pipeline error";
+    ctx.errorMessage = buildErrorMessage(error);
     if (error instanceof Error) {
       ctx.errorCode = (error as { code?: string }).code ?? "UNKNOWN_ERROR";
     }
     callbacks.onEvent?.({ type: "stage", stage: "failed" });
     return ctx;
   }
+}
+
+function buildErrorMessage(error: unknown): string {
+  if (!(error instanceof Error)) {
+    return "Unknown pipeline error";
+  }
+  const parts = [error.message];
+  let cause: unknown = (error as { cause?: unknown }).cause;
+  while (cause instanceof Error) {
+    parts.push(`  caused by: ${cause.message}`);
+    cause = (cause as { cause?: unknown }).cause;
+  }
+  if (cause !== undefined && cause !== null && !(cause instanceof Error)) {
+    parts.push(`  caused by: ${String(cause)}`);
+  }
+  return parts.join("\n");
 }

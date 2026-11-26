@@ -17,6 +17,10 @@ export interface AudioChunkingConfig {
   inputSampleRate?: number;
   /** Output sample rate in Hz (default: 48000) */
   outputSampleRate?: number;
+  /** Delay in ms between chunk processing to prevent GPU saturation (default: 50) */
+  chunkDelayMs?: number;
+  /** Maximum allowed audio duration in seconds — rejects longer input (default: 600) */
+  maxAudioDuration?: number;
 }
 
 /**

@@ -89,7 +89,7 @@ self.onmessage = async (event: MessageEvent<WorkerRequestMessage>) => {
     if (result.state === "failed") {
       const errorCode = (result.errorCode as ErrorCode) ?? ErrorCodes.WORKER_UNKNOWN_ERROR;
       const errorMessage = result.errorMessage ?? "Pipeline failed";
-      consoleProxy.error("[Worker] Pipeline failed:", `[${errorCode}]`, errorMessage);
+      consoleProxy.error(errorMessage);
       post({ type: "ERROR", code: errorCode, error: errorMessage });
       return;
     }
